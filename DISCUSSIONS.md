@@ -1,6 +1,8 @@
 # Vvpn: Discussions & Planning Notes
 
 > Status: **PLANNING. Nothing gets built until the plan is final.**
+> **Hard constraint: ZERO COST.** Free tool, mainly for personal use. No paid servers, no paid code signing, no paid services.
+> See [§16 sing-box Deep Dive](#16-sing-box-deep-dive) for core details.
 > This file is the running log for decisions, open questions and things to learn.
 
 ---
@@ -108,6 +110,24 @@ The hard part is **not** the routing engine. The real challenges are:
 | Public "free proxy" lists | Many | Free | ✅ | 🚩 Unsafe (logging, MITM), unreliable. Avoid or show a loud warning. |
 
 **Recommendation:** v1 = **BYOC** (import WireGuard configs and proxy share links / subscription URLs). The app stays free and provider-neutral. Built-in providers can come later.
+
+### 4.1 Zero-Cost Server Options (added 2026-12-13)
+
+Because the tool must cost **\$0**, these are the realistic sources:
+
+| Source | Country choice | Speed | UDP | Effort | Verdict |
+|---|---|---|---|---|---|
+| **Tor** (sing-box `tor` outbound + `ExitNodes {sg}`) | ✅ Many countries, chosen per outbound | 🐢 Slow | ❌ TCP only | Low | ⭐ **Best free multi-country option for testing.** Some sites block Tor or show captchas. |
+| **Proton VPN free tier** (WireGuard config download) | ⚠️ A few countries, limited choice, device limit | Good | ✅ | Low | One tunnel at a time on free, so it doesn't cover "many countries at once". Check current limits. |
+| **Cloudflare WARP** (free WireGuard) | ❌ Exits near you | Fast | ✅ | Low | A privacy or "different IP" exit, not a location changer |
+| **Cloud "always free" VMs** (Oracle Cloud Always Free, Google Cloud e2-micro) running a sing-box/WireGuard server | ⚠️ Usually **one region per account** (Oracle home region, GCP US-only free regions) | Good | ✅ | Medium–High (sign-up needs a card for verification) | Great learning, gives 1–2 real countries |
+| Free proxy/VLESS subscriptions from public lists | ✅ Many | Varies | Varies | Low | 🚩 Unknown operators, can log or MITM. **Only for non-sensitive apps.** |
+| Self-hosted on your own home PC/router | Only your own country | — | ✅ | Medium | Useful only as a "home" exit when travelling |
+
+**Zero-cost conclusion:**
+- The **app** can be fully free (sing-box is free, and Go/C#/.NET tools are free).
+- **Fast, private, many-country servers at \$0 don't really exist.** Realistic free mix: **Tor exits (many countries, slow) + WARP (fast, local) + Proton free (1 tunnel) + 1–2 free cloud VMs**.
+- The app should stay **server-agnostic**, so you can plug in better servers later without code changes.
 
 **Consequence for "timely server changing":** rotation only works across servers the user has imported. So we need a **server pool per country** (for example, the "SG" group contains sg-1, sg-2, sg-3).
 
@@ -237,6 +257,8 @@ These spikes are also the best **learning** path: you'll understand the core bef
 
 ## 13. ❓ Open Questions for You
 
+> Answered so far: **Zero cost / personal use** ✅ (so Q7 licensing matters less: GPL is fine).
+
 1. **Language/stack:** what languages do you already know? (C#, Go, Rust, JS/TS, Python?)
 2. **Server source for v1:** is BYOC (import your own WireGuard/proxy configs) OK? Do you already have servers or a VPN subscription to test with?
 3. **Protocols:** WireGuard only at first, or also VLESS/Trojan/Shadowsocks/Hysteria2?
@@ -257,6 +279,9 @@ These spikes are also the best **learning** path: you'll understand the core bef
 | 3 | 2026-12-13 | v1 server source = Bring Your Own Config | 🟡 Proposed |
 | 4 | 2026-12-13 | Pin one sing-box version | 🟡 Proposed |
 | 5 | | Tech stack | ⬜ Open |
+| 6 | 2026-12-13 | Project must be **zero cost** (personal use) | ✅ Agreed |
+| 7 | 2026-12-13 | Support Tor outbound as a free multi-country source | 🟡 Proposed |
+| 8 | 2026-12-13 | Rule changes = regenerate config + restart core. Server rotation = Clash API selector switch (no restart). | 🟡 Proposed |
 
 ---
 
@@ -266,3 +291,197 @@ These spikes are also the best **learning** path: you'll understand the core bef
 - Described the idea and the sing-box wrapper approach.
 - Feasibility reviewed: **the core features are feasible**. Main risks are server sourcing, DNS/leaks and Windows edge cases.
 - Next: answer the §13 questions → choose a stack → run the Phase 0 spikes.
+
+### 2026-12-13: Session 2
+- New constraint: **zero cost, mainly for personal use.** (Simplifies licensing and signing. Makes server sourcing the main limit.)
+- sing-box deep dive written (§16): intro, capabilities, mapping to our requirements.
+- Added zero-cost server options (§4.1). Tor outbound is a free multi-country source for testing.
+
+---
+
+## 16. sing-box Deep Dive
+
+### 16.1 Intro: What Is sing-box?
+
+- **"The universal proxy platform"**: an open-source network proxy/VPN **core** written in **Go**, by the SagerNet project (author: nekohasekai).
+- **License:** GPL-3.0-or-later. **Cost:** free. Source and releases: https://github.com/SagerNet/sing-box. Docs: https://sing-box.sagernet.org
+- It is **not an app with a UI**. It is a single executable (`sing-box.exe`) that reads a **JSON config** and then:
+  1. **accepts** traffic (*inbounds*),
+  2. **decides** where each connection goes (*route rules*),
+  3. **sends** it out through a chosen exit (*outbounds / endpoints*).
+- Runs on Windows, Linux, macOS, Android and iOS. Many GUI clients (Hiddify, v2rayN's sing-box mode, NekoBox, the official SFA/SFI apps) use it as their engine, which is exactly what we plan to do.
+- A modern alternative to the **V2Ray / Xray / Clash** cores, with a cleaner config and native TUN support.
+
+**Core concepts (learn these first):**
+
+| Concept | Meaning | Our use |
+|---|---|---|
+| **Inbound** | Where traffic enters sing-box (TUN, SOCKS, HTTP, mixed…) | `tun`, to capture all PC traffic |
+| **Outbound** | Where traffic leaves (direct, a proxy protocol, a group) | One per server, plus `direct` |
+| **Endpoint** | Two-way tunnel types (WireGuard, Tailscale) | Each WireGuard server |
+| **Route / Rules** | Ordered "if match → action" list. First match wins. | Per-app → country |
+| **Rule action** | `route`, `reject`, `hijack-dns`, `sniff`, `resolve` | Routing, DNS capture, blocking |
+| **`final`** | Fallback outbound when no rule matches | Include mode vs. Exclude mode switch |
+| **DNS** | Its own DNS module with servers and rules (incl. FakeIP) | Leak-free per-app DNS |
+| **Group outbounds** | `selector` (manual pick) and `urltest` (auto-pick lowest latency) | Country pools + rotation |
+| **Clash API** | Local HTTP API to view and switch groups, connections, traffic | GUI ↔ core control |
+| **Rule-set** | Compiled lists (`.srs`), e.g. geoip-sg, geosite-netflix | Optional domain/IP rules |
+
+**Useful CLI commands:**
+```powershell
+sing-box version
+sing-box check  -c config.json     # validate config (great for our generator tests)
+sing-box format -c config.json -w  # pretty-print / normalize
+sing-box run    -c config.json     # start (TUN needs an Administrator terminal)
+sing-box generate wg-keypair       # WireGuard keys
+sing-box generate uuid
+```
+
+### 16.2 Capabilities
+
+**A. Inbounds (how traffic gets in)**
+- `tun`: virtual network adapter (Windows: **Wintun**). Captures all system traffic. Options: `auto_route`, `strict_route` (leak protection), `stack` (`system` / `gvisor` / `mixed`), include/exclude address ranges.
+- `mixed` / `socks` / `http`: local proxy ports (apps must be configured to use them; no admin needed).
+- Server-side inbounds (shadowsocks, vless, trojan, hysteria2, tuic…): used if we self-host a server on a free VM.
+
+**B. Outbounds / Endpoints (how traffic gets out)**
+- **VPN/tunnel:** WireGuard (endpoint), Tailscale (endpoint, newer versions), SSH, **Tor**.
+- **Proxy protocols:** Shadowsocks, VMess, VLESS (incl. Reality), Trojan, Hysteria / Hysteria2, TUIC, ShadowTLS, AnyTLS, NaïveProxy, SOCKS, HTTP.
+- **Utility:** `direct` (normal internet), `selector`, `urltest`.
+- ❌ **Not supported:** OpenVPN, IKEv2/IPsec, L2TP, PPTP, SoftEther.
+
+**C. Routing rule matchers (the heart of our app)**
+- **Process:** `process_name` (e.g. `chrome.exe`), `process_path`, `process_path_regex`. ✅ Supported on Windows.
+- **Destination:** `domain`, `domain_suffix`, `domain_keyword`, `domain_regex`, `ip_cidr`, `ip_is_private`, `port`, `port_range`, `rule_set` (geoip/geosite).
+- **Traffic:** `network` (tcp/udp), `protocol` (sniffed: tls, http, quic, dns, bittorrent…), `inbound`.
+- **Logic:** `invert`, logical `and`/`or` rules, `clash_mode` (switch rule groups at runtime via API).
+
+**D. DNS**
+- Server types: UDP, TCP, DoT, DoH, DoQ, DoH3, local/system, DHCP, hosts, **FakeIP**.
+- DNS rules can pick a DNS server per domain or rule-set. Each DNS server can be **sent through a specific outbound** (e.g. resolve through the SG tunnel).
+- The `hijack-dns` rule action catches all DNS traffic entering the TUN.
+
+**E. Control & Observability**
+- **Clash API** (`experimental.clash_api`): `GET /proxies`, `PUT /proxies/{group}` (switch server live), `GET /proxies/{name}/delay` (latency test), `GET /connections` (live connections, **incl. process name**), `DELETE /connections` (close all), `GET /traffic`, `GET /logs`.
+- `cache_file`: remembers the selected server per group across restarts.
+- Logs: level, timestamps, output to a file.
+
+**F. Limitations to remember**
+- No OpenVPN.
+- The config schema **changes between versions**, so pin a version.
+- **No reliable hot-reload of rules on Windows.** Changing rules means restarting the core (about 1–2 s, existing connections drop). Switching a `selector` does **not** need a restart.
+- Process matching works per connection owner. DNS done by the Windows DNS service isn't attributed to the app (see §5).
+- TUN requires Administrator.
+- `urltest` auto-switches by **latency**, not by **time**. Timed rotation must come from our app.
+
+### 16.3 Can We Apply It? How? (Requirement → Implementation)
+
+**✅ Yes. Every core requirement maps to a native sing-box feature. Only timed rotation needs our own code.**
+
+> Config snippets are **concept sketches**. Exact field names will be verified against the pinned version's docs.
+
+#### R1: Capture all traffic of the PC
+```jsonc
+"inbounds": [{
+  "type": "tun", "tag": "tun-in",
+  "address": ["172.19.0.1/30"],
+  "auto_route": true,      // add system routes automatically
+  "strict_route": true,    // prevent leaks around the tunnel
+  "stack": "mixed"
+}]
+```
+
+#### R2: Multiple countries at the same time
+Define one outbound/endpoint per server. They are all active together, and sing-box opens whichever a rule picks.
+```jsonc
+"endpoints": [
+  { "type": "wireguard", "tag": "proton-nl-1" /* free Proton config */ },
+  { "type": "wireguard", "tag": "warp"        /* free WARP config  */ }
+],
+"outbounds": [
+  { "type": "direct", "tag": "direct" },
+  { "type": "tor", "tag": "tor-sg", "torrc": { "ExitNodes": "{sg}", "StrictNodes": "1" } },
+  { "type": "tor", "tag": "tor-us", "torrc": { "ExitNodes": "{us}", "StrictNodes": "1" } }
+]
+```
+> The Tor outbound needs a `tor.exe` path (`executable_path`) or a sing-box build with embedded Tor. Each Tor outbound may run its own Tor instance, so check memory use in the spikes.
+
+#### R3: Assign each app its own location
+Our GUI turns "App → Location" rows into rules:
+```jsonc
+"route": {
+  "rules": [
+    { "action": "sniff" },
+    { "protocol": "dns", "action": "hijack-dns" },
+    { "ip_is_private": true, "outbound": "direct" },             // LAN always direct
+    { "process_name": ["chrome.exe"],  "outbound": "SG" },
+    { "process_name": ["firefox.exe"], "outbound": "US" }
+  ],
+  "final": "direct",
+  "auto_detect_interface": true
+}
+```
+
+#### R4: Include mode vs. "All except" (Exclude) mode
+It's the same rule list. Only the target and `final` change:
+
+| Mode | Picked apps → | `final` → |
+|---|---|---|
+| Include (only chosen apps use VPN) | their assigned location | `direct` |
+| Exclude (everything uses VPN except chosen) | `direct` | default location, e.g. `SG` |
+
+The two can be combined: in Exclude mode, some apps can still get a *different* country than the default.
+
+#### R5: Timed automatic server changing
+Wrap each country's servers in a `selector`. Our app's scheduler then calls the Clash API on a timer.
+```jsonc
+{ "type": "selector", "tag": "SG", "outbounds": ["tor-sg", "vm-sg-1"],
+  "interrupt_exist_connections": false }   // keep old connections alive on switch
+```
+```powershell
+# what our scheduler does every N minutes (conceptually)
+curl.exe -X PUT http://127.0.0.1:9090/proxies/SG -H "Authorization: Bearer <secret>" -d '{\"name\":\"vm-sg-1\"}'
+```
+Rotation strategies to support:
+- **Within a country:** next server in the SG pool (needs more than one SG server).
+- **Across countries:** a `selector` named `ROTATE` containing `tor-sg`, `tor-us`, `tor-de`…, and the app's rule points to `ROTATE`.
+- **Tor trick (free):** a new Tor circuit gives a new IP in the same country (Tor `NEWNYM` signal through its control port). Investigate later.
+- Health check before switching: `GET /proxies/{name}/delay`, and skip dead servers.
+
+#### R6: DNS without leaks, per app
+- Use `hijack-dns` + **FakeIP**. The app gets a fake IP instantly, and the *real* domain is resolved through the outbound the app's rule chose. So Chrome→SG resolves in SG.
+- `strict_route: true`, and block or route IPv6 consistently.
+
+#### R7: Kill switch
+- If a rule points to a dead outbound, the connection **fails** instead of silently going direct (fail-closed).
+- `strict_route` stops traffic from bypassing the TUN.
+- Optional per-app "fallback to direct" = a group that includes `direct` (**our choice, off by default**).
+
+#### R8: GUI ↔ core control
+- **Our app writes `config.json`**, runs `sing-box check`, then starts `sing-box run` (elevated, via our Windows service).
+- **Live control** through the Clash API: switch servers, latency tests, live connection list (shows the process name, which is perfect for an "Active apps" view), traffic graph.
+- **Rule edits:** regenerate the config and restart the core.
+
+### 16.4 Summary Table
+
+| Requirement | sing-box feature | Our code needed |
+|---|---|---|
+| Capture all traffic | `tun` inbound | Start as admin (service) |
+| Many countries at once | Multiple outbounds/endpoints | Server import/parsing |
+| Per-app location | `process_name` rules | App picker + rule generator |
+| Include / Exclude mode | `route.final` | Toggle in the generator |
+| Timed server change | `selector` + Clash API | **Scheduler (our main logic)** |
+| Leak-free DNS | `hijack-dns`, FakeIP, DNS detour | Sensible defaults |
+| Kill switch | `strict_route`, fail-closed | Option UI |
+| Monitoring | Clash API `/connections`, `/traffic` | Dashboard |
+
+### 16.5 Learning Path for sing-box (Before Any Coding)
+1. Download the pinned release (`sing-box-<ver>-windows-amd64.zip`) and read the docs' **Configuration** section (inbound, outbound, route, DNS).
+2. **Exercise 1:** `mixed` inbound + `direct` outbound. Set the browser proxy to `127.0.0.1:2080` and watch the logs. *(No admin needed.)*
+3. **Exercise 2:** add a free WARP or Proton WireGuard endpoint. Check that browser traffic goes through it (ipinfo.io).
+4. **Exercise 3:** switch to a `tun` inbound (admin) + `process_name` rule. One browser goes through the VPN, another goes direct.
+5. **Exercise 4:** add 2 Tor outbounds (SG, US) + rules for 2 different browsers, and confirm **2 countries at the same time**.
+6. **Exercise 5:** wrap them in a `selector`, enable the Clash API, and switch with `curl` (manual "rotation").
+7. **Exercise 6:** DNS: FakeIP + hijack-dns, then test on dnsleaktest.com from each browser.
+
+When all 6 work by hand, the concept is proven, and the app becomes "just" a GUI + config generator + scheduler around it.
