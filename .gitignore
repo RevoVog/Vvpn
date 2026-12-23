@@ -30,3 +30,10 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# sing-box learning path
+learning-path/bin/
+learning-path/configs/private/
+*.secret.json
+cache.db
+*.log
