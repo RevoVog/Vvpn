@@ -1,4 +1,4 @@
-# Vvpn: Open Problems
+﻿# Vvpn: Open Problems
 
 > Everything we **don't know yet** or **haven't decided**, in one place.
 > Source: [DISCUSSION_Simple.md](DISCUSSION_Simple.md) §3, §4, §9, plus [DISCUSSIONS.md](DISCUSSIONS.md) §5, §6.
@@ -32,8 +32,8 @@
 | P16 | Do all tabs of a browser really share one network process? (assumed, not verified here) | Research | 🟠 | ⬜ | Browser Spike T1 |
 | P17 | Do two browser instances with different `--proxy-server` ports really run side by side with different exit IPs? | Technical | 🔴 (browser mode) | ⬜ | Browser Spike T2 |
 | P18 | DNS and WebRTC leaks inside proxied browser windows | Technical | 🟠 | ⬜ | Browser Spike T4 |
-| P19 | Is a window set (profile) enough, or is true per-tab required in Chrome/Edge/Brave? Do "per-tab" Chrome extensions actually work? | Decision / Research | 🟠 | ⬜ | Your answer + test one extension |
-| P20 | RAM cost and usability of many browser profiles; how to keep tunnel windows visually distinct | Product | 🟡 | ⬜ | Measure with 3 to 5 profiles |
+| P19 | Is a window set (profile) enough, or is true per-tab required in Chrome/Edge/Brave? Do "per-tab" Chrome extensions actually work? | Decision / Research | 🟠 | 🟢 Answered | Chrome, port-based, window-set is fine for v1 (2026-12-26). Revisit per-tab later. |
+| P20 | RAM cost and usability of many browser profiles; how to keep tunnel windows visually distinct | Product | 🟡 | ⬜ | Only 2 tunnels + direct for v1, so low risk. Measure RAM in test. |
 
 ---
 
@@ -155,3 +155,4 @@ P8/P9/P10/P11 (answer) ┘                      │
                                               └─ if P1 fails ─► fallback (one server, P9)
 P5 + P6 + P7 are designed while building the fetcher (Phase 4 of the simple plan)
 ```
+

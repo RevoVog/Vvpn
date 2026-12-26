@@ -187,12 +187,30 @@ user_pref("network.proxy.socks_remote_dns", true);
 | B3 | 2026-12-26 | Firefox containers = optional per-tab mode | 🟡 Proposed |
 | B4 | 2026-12-26 | No per-tab promise for Chromium browsers | 🟡 Proposed |
 | B5 | 2026-12-26 | Browser mode first, using Tor/WireGuard/proxy exits, before the OpenVPN bridge | 🟡 Proposed |
+| B6 | 2026-12-26 | Test browser = **Chrome** | ✅ Agreed |
+| B7 | 2026-12-26 | Unit of separation = window set / profile via **port-based tunneling** | ✅ Agreed (revisit per-tab later) |
+| B8 | 2026-12-26 | v1 size = **2 tunnels + direct** | ✅ Agreed |
 
 ---
 
-## 12. Open Questions
+## 12. Answers & Open Questions
 
-1. Which browser do you use most (Chrome, Edge, Brave, Firefox)? If Firefox, per-tab is possible.
-2. Is **per window set** acceptable for Chromium browsers, or must it be per single tab?
-3. How many tunnels at once do you realistically need (2? 5? 10?)? Each Chrome profile costs RAM.
-4. OK to start with Tor/WARP exits (free, sing-box-native) while the OpenVPN question is open?
+### Answered (2026-12-26)
+| Question | Answer | Effect |
+|---|---|---|
+| Main browser | **Chrome** (for testing) | Use `chrome.exe --user-data-dir ... --proxy-server ...`. Firefox containers stay optional. |
+| Is "per window set" OK? | Unsure, but **port-based tunneling is a good start** | Window-set (profile) separation is the v1 unit. Revisit per-tab later if it feels limiting. |
+| How many tunnels? | **2 tunnels + direct (3 windows total)** | Start with 2 sing-box ports (2081, 2082) plus one normal Chrome window on direct. Low RAM cost. |
+
+### First test setup (3 Chrome windows)
+| Window | Profile folder | Proxy | Exit |
+|---|---|---|---|
+| **Direct** | your normal Chrome | none | Your real IP |
+| **Tunnel 1** | `D:\Vvpn\profiles\t1` | `socks5://127.0.0.1:2081` | Exit A |
+| **Tunnel 2** | `D:\Vvpn\profiles\t2` | `socks5://127.0.0.1:2082` | Exit B |
+
+For spikes T1 and T2, Exit A and B can be any two different exits (for example `direct` and a free WARP/Tor exit), since the goal is to prove the separation, not the country.
+
+### Still open
+1. OK to start with Tor/WARP exits (free, sing-box-native) while the OpenVPN question is open?
+2. Add `learning-path/profiles/` to `.gitignore` (Chrome profiles hold cookies and must never be committed)? Suggested: yes.

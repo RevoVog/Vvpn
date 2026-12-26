@@ -185,6 +185,7 @@ Tools stay free: PowerShell and Python (or C#) for scripts, OpenVPN, sing-box.
 | S5 | 2026-12-26 | Reject `.ovpn` files with script/plugin directives | 🟡 Proposed |
 | S6 | 2026-12-26 | Include-mode only, no rotation in v1 | 🟡 Proposed |
 | S7 | 2026-12-26 | Add **Browser mode** (proxy port per tab group) next to App mode. See BROWSER_TABS_PLAN.md | 🟡 Proposed |
+| S9 | 2026-12-26 | Browser mode v1: **Chrome**, port-based, **2 tunnels + direct** (details in BROWSER_TABS_PLAN.md §12) | ✅ Agreed |
 | S8 | 2026-12-26 | Build Browser mode first (no admin, no TUN, avoids P1 to P3 for non-OpenVPN exits) | 🟡 Proposed |
 
 ---

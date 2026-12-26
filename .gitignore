@@ -37,3 +37,5 @@ learning-path/configs/private/
 *.secret.json
 cache.db
 *.log
+learning-path/profiles/
+profiles/
