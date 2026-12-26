@@ -15,6 +15,15 @@ Only two pieces:
 
 Everything else from the old plan (timed rotation, include/exclude mode, kill switch, many protocols) is **parked** for later (§8).
 
+### 1.1 Two Modes (added 2026-12-26)
+
+| Mode | For | How it routes | Admin? | Details |
+|---|---|---|---|---|
+| **App mode** | Any `.exe` (games, tools) | sing-box TUN + `process_name` rules | Yes | This file |
+| **Browser mode** | Browsers: one tunnel per **window set / tab group** (per tab in Firefox containers) | One local proxy port per tunnel, rule by inbound, browser launched with `--proxy-server` | No | [BROWSER_TABS_PLAN.md](BROWSER_TABS_PLAN.md) |
+
+Why a separate browser mode: all tabs of a browser share **one network process**, so process rules cannot separate tabs. Proxy ports can.
+
 ---
 
 ## 2. Is It Possible? Verdict
@@ -175,6 +184,8 @@ Tools stay free: PowerShell and Python (or C#) for scripts, OpenVPN, sing-box.
 | S4 | 2026-12-26 | Start with VPN Gate (confirmed machine-readable feed) | 🟡 Proposed |
 | S5 | 2026-12-26 | Reject `.ovpn` files with script/plugin directives | 🟡 Proposed |
 | S6 | 2026-12-26 | Include-mode only, no rotation in v1 | 🟡 Proposed |
+| S7 | 2026-12-26 | Add **Browser mode** (proxy port per tab group) next to App mode. See BROWSER_TABS_PLAN.md | 🟡 Proposed |
+| S8 | 2026-12-26 | Build Browser mode first (no admin, no TUN, avoids P1 to P3 for non-OpenVPN exits) | 🟡 Proposed |
 
 ---
 
@@ -185,3 +196,7 @@ Tools stay free: PowerShell and Python (or C#) for scripts, OpenVPN, sing-box.
 - Verdict: feasible, but **sing-box cannot speak OpenVPN**, so OpenVPN is needed as a second component. The idea hinges on Spike A.
 - VPN Gate's machine-readable feed was confirmed. HuntVPN and PublicVPNList features are **unverified** and need a check.
 - Next: answer §9, then run Spike A by hand.
+
+### 2026-12-26 (later)
+- Question: can browser tabs get separate tunnels? Answer: not by process (all tabs share one network process), but yes by **proxy port per browser instance/profile**, or per tab with Firefox containers.
+- Created [BROWSER_TABS_PLAN.md](BROWSER_TABS_PLAN.md) and [OPEN_PROBLEMS.md](OPEN_PROBLEMS.md). Added Browser mode as a second mode (§1.1).

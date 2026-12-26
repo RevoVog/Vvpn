@@ -4,6 +4,8 @@
 > Source: [DISCUSSION_Simple.md](DISCUSSION_Simple.md) §3, §4, §9, plus [DISCUSSIONS.md](DISCUSSIONS.md) §5, §6.
 > Update the **Status** column as problems get solved. Move solved ones to §6 with the answer.
 
+> **Mode note (2026-12-26):** P1 to P3 apply to **App mode** (TUN + process rules). **Browser mode** ([BROWSER_TABS_PLAN.md](BROWSER_TABS_PLAN.md)) needs no TUN or process matching, so it avoids P1/P3/P12/P14 unless OpenVPN servers are used (then P1 still applies). New problems for it: P16 to P20 in §1.
+
 **Status key:** 🔴 Blocking (design depends on it) · 🟠 Important · 🟡 Minor · ✅ Solved · ⬜ Not started
 
 ---
@@ -27,6 +29,11 @@
 | P13 | Terms of use and fair use of the VPN Gate feed | Legal | 🟡 | ⬜ | Read VPN Gate's terms, cache the list |
 | P14 | Windows admin rights and Antivirus false positives | Technical | 🟡 | ⬜ | Run elevated, add folder exclusions |
 | P15 | sing-box rule changes need a restart (open connections drop) | Technical | 🟡 | ⬜ | Accept for v1, document it |
+| P16 | Do all tabs of a browser really share one network process? (assumed, not verified here) | Research | 🟠 | ⬜ | Browser Spike T1 |
+| P17 | Do two browser instances with different `--proxy-server` ports really run side by side with different exit IPs? | Technical | 🔴 (browser mode) | ⬜ | Browser Spike T2 |
+| P18 | DNS and WebRTC leaks inside proxied browser windows | Technical | 🟠 | ⬜ | Browser Spike T4 |
+| P19 | Is a window set (profile) enough, or is true per-tab required in Chrome/Edge/Brave? Do "per-tab" Chrome extensions actually work? | Decision / Research | 🟠 | ⬜ | Your answer + test one extension |
+| P20 | RAM cost and usability of many browser profiles; how to keep tunnel windows visually distinct | Product | 🟡 | ⬜ | Measure with 3 to 5 profiles |
 
 ---
 
@@ -122,6 +129,10 @@ An `.ovpn` file from a stranger can include commands (`up`, `down`, `script-secu
 - **P13: Feed etiquette.** VPN Gate is an academic project. Read its terms, cache the downloaded list (for example refresh every 10–30 minutes at most), and never poll rapidly.
 - **P14: Admin and antivirus.** sing-box TUN needs an Administrator terminal. Unsigned exes can trigger Defender warnings. Fix with an exclusion for `learning-path\bin` only.
 - **P15: Rule changes.** Editing the app list means regenerating the sing-box config and restarting it (about 1–2 seconds). Open downloads and calls on routed apps drop. Accept this for v1.
+
+---
+
+- **P16 to P20 (browser mode):** see [BROWSER_TABS_PLAN.md](BROWSER_TABS_PLAN.md) §7 to §9 for the proposed checks. Also open there: which browser you use, how many tunnels, and per-window vs per-tab.
 
 ---
 
