@@ -485,3 +485,7 @@ Rotation strategies to support:
 7. **Exercise 6:** DNS: FakeIP + hijack-dns, then test on dnsleaktest.com from each browser.
 
 When all 6 work by hand, the concept is proven, and the app becomes "just" a GUI + config generator + scheduler around it.
+
+---
+
+> **Update 2026-12-26:** The plan was simplified. See [DISCUSSION_Simple.md](DISCUSSION_Simple.md) (working plan), [OPEN_PROBLEMS.md](OPEN_PROBLEMS.md) and [BROWSER_TABS_PLAN.md](BROWSER_TABS_PLAN.md) (one tunnel per browser tab group). Note: sing-box cannot connect to OpenVPN servers, which affects the free-server sources in section 4.1.
