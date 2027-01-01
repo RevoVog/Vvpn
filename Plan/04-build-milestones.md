@@ -199,7 +199,7 @@ After the LLM answers: run the commands yourself, test, then `git add -A; git co
 |---|---|---|---|
 | D1 | 2026-12-26 | Fixed in PLAN.md §2 (7 decisions) | ✅ |
 | D1b | 2027-01-01 | PLAN.md §2 decisions 8 to 14 (wgcf, GPL-3.0, VvpnVPN folder, fresh profiles, stop on quit, info logs, main branch) | ✅ |
-| D2 | | Config corrections found during M3 (fill in) | ⬜ |
+| D2 | 2027-01-01 | `log.disable_color` is not a valid field in sing-box `v1.14.10` (`unknown field`); omitted it (ANSI stripping happens in Go). All other fields (`endpoints` wireguard, `reserved` int array, `dns.servers` DoH with `detour`, direct route to endpoint tag, `reject` rule, `clash_api`) passed `sing-box check`. | ✅ |
 | D3 | | Final DNS default after benchmark (M9) | ⬜ |
 | D4 | | Whether `reserved` was needed on this account | ⬜ |
 

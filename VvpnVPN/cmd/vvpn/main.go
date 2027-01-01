@@ -1,11 +1,14 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
 
+	"github.com/RevoVog/Vvpn/VvpnVPN/internal/settings"
+	"github.com/RevoVog/Vvpn/VvpnVPN/internal/singbox"
 	"github.com/RevoVog/Vvpn/VvpnVPN/internal/warp"
 )
 
@@ -33,6 +36,11 @@ func main() {
 		fmt.Printf("vvpn %s (expects sing-box %s)\n", appVersion, expectedSingboxVer)
 	case "warp":
 		if err := runWarpCmd(*dataDir, args[1:]); err != nil {
+			fmt.Fprintf(os.Stderr, "error: %v\n", err)
+			os.Exit(1)
+		}
+	case "check":
+		if err := runCheckCmd(*dataDir); err != nil {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)
 			os.Exit(1)
 		}
@@ -98,5 +106,50 @@ func runWarpCmd(dataDir string, args []string) error {
 	if len(acct.Reserved) == 3 {
 		fmt.Printf("  reserved:  %v\n", acct.Reserved)
 	}
+	return nil
+}
+
+func runCheckCmd(dataDir string) error {
+	s, err := settings.Load(filepath.Join(dataDir, "settings.json"))
+	if err != nil {
+		return err
+	}
+	acctPath := filepath.Join(dataDir, "warp", "account.json")
+	acct, err := warp.Load(acctPath)
+	if err != nil {
+		return fmt.Errorf("load WARP account (%s): %w (run: vvpn warp import <wgcf-profile.conf>)", acctPath, err)
+	}
+	secret, err := singbox.RandomSecret()
+	if err != nil {
+		return err
+	}
+	ip, fallback := singbox.ResolveEndpointIP(context.Background(), acct.EndpointHost)
+	if fallback {
+		fmt.Printf("note: DNS lookup for %s failed; using fallback IP %s\n", acct.EndpointHost, ip)
+	} else {
+		fmt.Printf("resolved %s -> %s\n", acct.EndpointHost, ip)
+	}
+	data, err := singbox.BuildConfig(singbox.BuildInput{
+		Tunnel:      s.Tunnels[0],
+		Account:     acct,
+		EndpointIP:  ip,
+		DNS:         s.DNS,
+		LogLevel:    s.LogLevel,
+		ClashPort:   s.ClashAPIPort,
+		ClashSecret: secret,
+	})
+	if err != nil {
+		return err
+	}
+	cfgPath := filepath.Join(dataDir, "runtime", "sing-box.json")
+	if err := singbox.WriteConfig(cfgPath, data); err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(cfgPath) }()
+
+	if err := singbox.Check(context.Background(), s.SingboxPath, cfgPath); err != nil {
+		return err
+	}
+	fmt.Println("sing-box check: OK")
 	return nil
 }
