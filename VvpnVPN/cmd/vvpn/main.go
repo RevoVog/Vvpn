@@ -7,13 +7,16 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/RevoVog/Vvpn/VvpnVPN/internal/engine"
+	"github.com/RevoVog/Vvpn/VvpnVPN/internal/logbus"
 	"github.com/RevoVog/Vvpn/VvpnVPN/internal/settings"
 	"github.com/RevoVog/Vvpn/VvpnVPN/internal/singbox"
+	"github.com/RevoVog/Vvpn/VvpnVPN/internal/tui"
 	"github.com/RevoVog/Vvpn/VvpnVPN/internal/warp"
 )
 
 const (
-	appVersion         = "0.0.0"
+	appVersion         = "1.0.0"
 	expectedSingboxVer = "1.14.10"
 )
 
@@ -26,8 +29,10 @@ func main() {
 
 	args := global.Args()
 	if len(args) == 0 {
-		fmt.Printf("vvpn %s (expects sing-box %s)\n", appVersion, expectedSingboxVer)
-		fmt.Println("TUI is not built yet. Try: vvpn version | vvpn warp import <wgcf-profile.conf> [--reserved a,b,c]")
+		if err := runTUI(*dataDir); err != nil {
+			fmt.Fprintf(os.Stderr, "error: %v\n", err)
+			os.Exit(1)
+		}
 		return
 	}
 
@@ -152,4 +157,19 @@ func runCheckCmd(dataDir string) error {
 	}
 	fmt.Println("sing-box check: OK")
 	return nil
+}
+
+func runTUI(dataDir string) error {
+	bus := logbus.New(5000)
+	logFile, err := logbus.OpenDailyFileSink(filepath.Join(dataDir, "logs"), 14)
+	if err == nil {
+		bus.AddSink(logFile)
+		defer logFile.Close()
+	}
+
+	eng, err := engine.New(dataDir, bus)
+	if err != nil {
+		return err
+	}
+	return tui.Run(eng, dataDir)
 }
