@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/RevoVog/Vvpn/VvpnVPN/internal/health"
+	"github.com/RevoVog/Vvpn/VvpnVPN/internal/instance"
 	"github.com/RevoVog/Vvpn/VvpnVPN/internal/logbus"
 	"github.com/RevoVog/Vvpn/VvpnVPN/internal/settings"
 	"github.com/RevoVog/Vvpn/VvpnVPN/internal/singbox"
@@ -45,10 +46,20 @@ type TunnelView struct {
 	HasAccount    bool
 }
 
+// InstanceView is a UI-friendly snapshot of a configured Chrome instance.
+type InstanceView struct {
+	ID           string
+	Name         string
+	Tunnel       string // "direct" or a tunnel ID
+	Browser      string
+	LastLaunched time.Time
+}
+
 // Snapshot is an immutable point-in-time view of the entire Engine state.
 type Snapshot struct {
-	Tunnels []TunnelView
-	Direct  health.Probe
+	Tunnels   []TunnelView
+	Instances []InstanceView
+	Direct    health.Probe
 }
 
 // Manager is the UI-independent backend controller for Vvpn v1.0.
@@ -64,9 +75,10 @@ type Manager struct {
 	state      tunnel.State
 	reason     string
 	failures   int
-	lastProbe  health.Probe
-	direct     health.Probe
-	proc       *singbox.Process
+	lastProbe    health.Probe
+	direct       health.Probe
+	lastLaunched map[string]time.Time
+	proc         *singbox.Process
 	clash      *singbox.ClashClient
 	clashSec   string
 	upTotal    int64
@@ -108,8 +120,9 @@ func New(dataDir string, bus *logbus.Bus) (*Manager, error) {
 		dataDir:  dataDir,
 		settings: s,
 		bus:      bus,
-		state:    tunnel.StateOff,
-		events:   make(chan Event, 32),
+		state:        tunnel.StateOff,
+		lastLaunched: make(map[string]time.Time),
+		events:       make(chan Event, 32),
 		ctx:      ctx,
 		cancel:   cancel,
 	}
@@ -159,6 +172,16 @@ func (m *Manager) Snapshot() Snapshot {
 
 func (m *Manager) snapshotLocked() Snapshot {
 	t := m.settings.Tunnels[0]
+	insts := make([]InstanceView, len(m.settings.Instances))
+	for i, inst := range m.settings.Instances {
+		insts[i] = InstanceView{
+			ID:           inst.ID,
+			Name:         inst.Name,
+			Tunnel:       inst.Tunnel,
+			Browser:      inst.Browser,
+			LastLaunched: m.lastLaunched[inst.ID],
+		}
+	}
 	return Snapshot{
 		Tunnels: []TunnelView{
 			{
@@ -176,7 +199,8 @@ func (m *Manager) snapshotLocked() Snapshot {
 				HasAccount:    m.hasAccount,
 			},
 		},
-		Direct: m.direct,
+		Instances: insts,
+		Direct:    m.direct,
 	}
 }
 
@@ -223,6 +247,129 @@ func (m *Manager) DisableTunnel(id string) error {
 	m.applyEventLocked(tunnel.EventCmdDisable, "")
 	m.mu.Unlock()
 	m.emit()
+	return nil
+}
+
+// LaunchInstance starts the Chrome profile for the given instance ID.
+// Tunnel-bound instances are refused unless the tunnel is currently ON.
+func (m *Manager) LaunchInstance(id string) error {
+	m.mu.Lock()
+	var found *settings.Instance
+	for i := range m.settings.Instances {
+		if m.settings.Instances[i].ID == id {
+			c := m.settings.Instances[i]
+			found = &c
+			break
+		}
+	}
+	if found == nil {
+		m.mu.Unlock()
+		return fmt.Errorf("unknown instance %q", id)
+	}
+
+	isDirect := found.Tunnel == "direct"
+	var port int
+	if !isDirect {
+		if m.state != tunnel.StateOn {
+			st := m.state
+			m.mu.Unlock()
+			err := fmt.Errorf("cannot launch %q: tunnel is %s (must be ON)", found.Name, st)
+			m.bus.Warn("chrome", "%s", err.Error())
+			return err
+		}
+		port = m.settings.Tunnels[0].Port
+	}
+	chromeCfg := m.settings.ChromePath
+	startURL := m.settings.Health.URL
+	profileDir := filepath.Join(m.dataDir, "profiles", found.ID)
+	m.mu.Unlock()
+
+	chromePath, err := instance.FindChrome(chromeCfg)
+	if err != nil {
+		m.bus.Error("chrome", "%v", err)
+		return err
+	}
+	if _, err := instance.Launch(chromePath, profileDir, port, isDirect, startURL, m.bus); err != nil {
+		m.bus.Error("chrome", "failed to launch %q: %v", found.Name, err)
+		return err
+	}
+
+	m.mu.Lock()
+	m.lastLaunched[found.ID] = time.Now()
+	m.mu.Unlock()
+	m.emit()
+	return nil
+}
+
+// AddInstance adds a new Chrome instance and persists settings.json.
+func (m *Manager) AddInstance(name, tunnelID string) (settings.Instance, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	baseID := instance.SlugifyID(name)
+	id := baseID
+	for n := 2; ; n++ {
+		exists := false
+		for _, inst := range m.settings.Instances {
+			if inst.ID == id {
+				exists = true
+				break
+			}
+		}
+		if !exists {
+			break
+		}
+		id = fmt.Sprintf("%s-%d", baseID, n)
+	}
+
+	newInst := settings.Instance{
+		ID:      id,
+		Name:    name,
+		Tunnel:  tunnelID,
+		Browser: "chrome",
+	}
+
+	updated := m.settings
+	updated.Instances = append(append([]settings.Instance{}, m.settings.Instances...), newInst)
+	if err := settings.Save(m.cfgPath, updated); err != nil {
+		return settings.Instance{}, err
+	}
+	m.settings = updated
+	m.bus.Info("vvpn", "added instance %q (id=%s, tunnel=%s)", newInst.Name, newInst.ID, newInst.Tunnel)
+	go m.emit()
+	return newInst, nil
+}
+
+// RemoveInstance removes an instance by ID and persists settings.json.
+// Its Chrome profile folder on disk is intentionally preserved.
+func (m *Manager) RemoveInstance(id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	idx := -1
+	for i, inst := range m.settings.Instances {
+		if inst.ID == id {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		return fmt.Errorf("unknown instance %q", id)
+	}
+
+	removed := m.settings.Instances[idx]
+	updated := m.settings
+	list := append([]settings.Instance{}, m.settings.Instances[:idx]...)
+	list = append(list, m.settings.Instances[idx+1:]...)
+	updated.Instances = list
+
+	if err := settings.Save(m.cfgPath, updated); err != nil {
+		return err
+	}
+	m.settings = updated
+	delete(m.lastLaunched, id)
+	m.bus.Info("vvpn", "removed instance %q (id=%s)", removed.Name, removed.ID)
+	go m.emit()
 	return nil
 }
 
