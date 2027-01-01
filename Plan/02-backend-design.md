@@ -93,7 +93,7 @@ type Engine interface {
 Created with defaults on first run. Human-editable.
 ```json
 {
-  "singbox_path": "learning-path\\bin\\sing-box.exe",
+  "singbox_path": "bin\\sing-box.exe",
   "chrome_path": "auto",
   "data_dir": "data",
   "dns": "cloudflare",

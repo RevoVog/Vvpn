@@ -5,7 +5,7 @@
 
 **Checklist (tick as you go)**
 - [ ] §1 Go installed
-- [ ] §2 sing-box 1.14.10 in `learning-path\bin\`
+- [ ] §2 sing-box 1.14.10 in `VvpnVPN\bin\`
 - [ ] §3 `wgcf` downloaded
 - [ ] §4 Repo initialised, `.gitignore` updated
 - [ ] §5 WARP account created
@@ -35,9 +35,13 @@ Optional editor: **VS Code** + the *Go* extension (it installs `gopls`, `dlv`).
 
 ## 2. sing-box (already planned)
 
-Follow [../learning-path/01-download-and-read-docs.md](../learning-path/01-download-and-read-docs.md) to get **v1.14.10** into `D:\Vvpn\learning-path\bin\sing-box.exe`.
+Follow [../learning-path/01-download-and-read-docs.md](../learning-path/01-download-and-read-docs.md) to download **v1.14.10** (it puts it in `learning-path\bin\`). Then copy it to the app folder:
 ```powershell
-D:\Vvpn\learning-path\bin\sing-box.exe version
+New-Item -ItemType Directory -Force D:\Vvpn\VvpnVPN\bin | Out-Null
+Copy-Item D:\Vvpn\learning-path\bin\sing-box.exe D:\Vvpn\VvpnVPN\bin\ -Force
+```
+```powershell
+D:\Vvpn\VvpnVPN\bin\sing-box.exe version
 ```
 ✔ Expected: `sing-box version 1.14.10`. 📝 **Look at the "Tags" line.** It must include `with_gvisor` (needed for the WireGuard endpoint's user-mode stack) and `with_clash_api` (used for stats). If one is missing, download the official `windows-amd64` build again from GitHub, not a legacy or third-party one.
 
@@ -48,12 +52,11 @@ D:\Vvpn\learning-path\bin\sing-box.exe version
 `wgcf` is an open-source CLI that registers a free WARP account and produces a WireGuard profile.
 1. Open https://github.com/ViRb3/wgcf/releases
 2. Download the `wgcf_<version>_windows_amd64.exe` asset.
-3. Save it as `D:\Vvpn\data\tools\wgcf.exe` (create the folders; `data\` is git-ignored).
+3. Save it as `D:\Vvpn\VvpnVPN\bin\wgcf.exe` (`bin\` is git-ignored).
 
 ```powershell
-New-Item -ItemType Directory -Force D:\Vvpn\data\tools | Out-Null
-# (download the exe from the releases page into that folder, renamed to wgcf.exe)
-D:\Vvpn\data\tools\wgcf.exe --help
+# (download the exe from the releases page into D:\Vvpn\VvpnVPN\bin\, renamed to wgcf.exe)
+D:\Vvpn\VvpnVPN\bin\wgcf.exe --help
 ```
 > Verify the file hash against the release page if one is provided. Only download from the official repo.
 
@@ -64,6 +67,8 @@ D:\Vvpn\data\tools\wgcf.exe --help
 The folder is already a Git repo linked to GitHub. Add to `.gitignore` (some lines may already exist):
 ```gitignore
 # Vvpn runtime and secrets
+VvpnVPN/bin/
+VvpnVPN/data/
 data/
 *.exe
 learning-path/bin/
@@ -81,9 +86,9 @@ wgcf-profile.conf
 ## 5. Create the WARP Account
 
 ```powershell
-cd D:\Vvpn\data\warp         # create it first: New-Item -ItemType Directory -Force D:\Vvpn\data\warp
-..\tools\wgcf.exe register --accept-tos     # creates wgcf-account.toml
-..\tools\wgcf.exe generate                  # creates wgcf-profile.conf
+cd D:\Vvpn\VvpnVPN\data\warp         # create it first: New-Item -ItemType Directory -Force D:\Vvpn\VvpnVPN\data\warp
+..\..\bin\wgcf.exe register --accept-tos    # creates wgcf-account.toml
+..\..\bin\wgcf.exe generate                 # creates wgcf-profile.conf
 ```
 You now have:
 - `wgcf-account.toml`: account ID and token (**secret**)
@@ -131,7 +136,7 @@ $b -join ","     # for example 123,45,67
 
 ## 7. Hand-Made sing-box Config
 
-Create `D:\Vvpn\data\runtime\manual-warp.json` (the folder is git-ignored):
+Create `D:\Vvpn\VvpnVPN\data\runtime\manual-warp.json` (the folder is git-ignored):
 ```json
 {
   "log": { "level": "info", "timestamp": true },
@@ -186,9 +191,9 @@ Create `D:\Vvpn\data\runtime\manual-warp.json` (the folder is git-ignored):
 
 Validate, then run:
 ```powershell
-cd D:\Vvpn\data\runtime
-D:\Vvpn\learning-path\bin\sing-box.exe check -c manual-warp.json
-D:\Vvpn\learning-path\bin\sing-box.exe run   -c manual-warp.json
+cd D:\Vvpn\VvpnVPN\data\runtime
+D:\Vvpn\VvpnVPN\bin\sing-box.exe check -c manual-warp.json
+D:\Vvpn\VvpnVPN\bin\sing-box.exe run   -c manual-warp.json
 ```
 > If `check` reports an unknown or invalid field, **read the message**, compare with https://sing-box.sagernet.org/configuration/endpoint/wireguard/ and the DNS pages, and fix it. 📝 **Write down every correction.** The Go config generator must produce the corrected version.
 > If routing straight to the endpoint tag `warp` is rejected, add an outbound `{ "type": "direct", "tag": "warp-out", "detour": "warp" }` and route to `warp-out` instead.
@@ -209,14 +214,14 @@ Compare. ✔ The first shows **`warp=on`** (and Cloudflare's `ip`/`loc`/`colo`),
 **Two Chrome windows side by side:**
 ```powershell
 $chrome = "C:\Program Files\Google\Chrome\Application\chrome.exe"
-New-Item -ItemType Directory -Force D:\Vvpn\data\profiles\warp, D:\Vvpn\data\profiles\direct | Out-Null
+New-Item -ItemType Directory -Force D:\Vvpn\VvpnVPN\data\profiles\warp, D:\Vvpn\VvpnVPN\data\profiles\direct | Out-Null
 
-& $chrome --user-data-dir="D:\Vvpn\data\profiles\warp" `
+& $chrome --user-data-dir="D:\Vvpn\VvpnVPN\data\profiles\warp" `
   --proxy-server="socks5://127.0.0.1:2081" `
   --force-webrtc-ip-handling-policy=disable_non_proxied_udp `
   --no-first-run --no-default-browser-check --new-window https://www.cloudflare.com/cdn-cgi/trace
 
-& $chrome --user-data-dir="D:\Vvpn\data\profiles\direct" `
+& $chrome --user-data-dir="D:\Vvpn\VvpnVPN\data\profiles\direct" `
   --no-first-run --no-default-browser-check --new-window https://www.cloudflare.com/cdn-cgi/trace
 ```
 ✔ **Pass:** the WARP window shows `warp=on`; the Direct window shows `warp=off`, at the same time.
@@ -247,7 +252,7 @@ In the **Direct** window, the same sites should show your normal ISP.
 | `curl` works but `warp=off` | Request not going through the proxy | Use `socks5h://` (with the `h`) and the right port |
 | Port 2081 or 9090 already in use | Another program | `netstat -ano \| findstr :2081`, change port |
 | Chrome ignores the proxy | Profile dir already open in another Chrome | Use a **new** `--user-data-dir`, or close all Chrome windows on that profile |
-| Defender removes `sing-box.exe` | Heuristic false positive | Folder exclusion for `learning-path\bin` |
+| Defender removes `sing-box.exe` | Heuristic false positive | Folder exclusion for `VvpnVPN\bin` |
 | `wgcf register` fails | Rate limit or network block | Wait and retry, or try a different network |
 
 ---
@@ -257,6 +262,6 @@ In the **Direct** window, the same sites should show your normal ISP.
 Keep these three things for the build phase:
 1. The **working `manual-warp.json`** (the Go generator must reproduce it).
 2. The exact corrections you made to the config.
-3. Your WARP values, stored in `D:\Vvpn\data\warp\` (never committed).
+3. Your WARP values, stored in `D:\Vvpn\VvpnVPN\data\warp\` (never committed).
 
 ➡ Next: [04-build-milestones.md](04-build-milestones.md), starting at **M0**.

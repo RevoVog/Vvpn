@@ -39,3 +39,9 @@ cache.db
 *.log
 learning-path/profiles/
 profiles/
+
+# Vvpn app runtime (secrets, binaries)
+VvpnVPN/bin/
+VvpnVPN/data/
+wgcf-account.toml
+wgcf-profile.conf

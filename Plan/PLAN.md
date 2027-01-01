@@ -32,6 +32,18 @@ A **free, open-source, Windows-only terminal app (TUI)**, written in **Go**, for
 | 6 | Open source, personal use | **GPL-3.0** (compatible with sing-box's license), public GitHub repo. |
 | 7 | Windows only for now | Windows 10/11 x64. No cross-platform code in v1. |
 
+### Confirmed on 2027-01-01
+
+| # | Question | Decision |
+|---|---|---|
+| 8 | How is the WARP account created? | **`wgcf` once, by hand**, then imported with `vvpn warp import` |
+| 9 | License | **GPL-3.0** |
+| 10 | Where do the app and runtime files live? | **`D:\Vvpn\VvpnVPN\`** (Go project), with **`bin\`** (sing-box.exe) and **`data\`** (key, profiles, logs) inside it. Both git-ignored. |
+| 11 | Chrome profiles | **Fresh separate profiles for both WARP and Direct.** Your normal Chrome is never touched. |
+| 12 | On app quit | **Stop the tunnel** (and sing-box) |
+| 13 | Default log level | **`info`** (every connection shown; filter in the viewer) |
+| 14 | Git branch | **Build on `main`** (`localVpn` already merged via PR #1) |
+
 **Browser:** Chrome (earlier decision, see [BROWSER_TABS_PLAN.md](../BROWSER_TABS_PLAN.md)).
 **Routing method:** **one local proxy port per tunnel**, with browser instances pointed at the port (no TUN, no process rules).
 
@@ -181,9 +193,13 @@ How DNS works here: Chrome hands the **hostname** to the SOCKS5 proxy, and sing-
 ## 9. Repository Layout (Target)
 
 ```
-D:\Vvpn\
-├─ cmd\vvpn\main.go            # entry point
-├─ internal\
+D:\Vvpn\                        # Git repo root (docs + app)
+├─ Plan\                       # these planning docs (incl. Knowledge\)
+├─ learning-path\              # sing-box learning material
+├─ DISCUSSIONS.md, ...         # earlier discussion docs
+└─ VvpnVPN\                    # ◄ THE APP (Go module root; all relative paths below start here)
+   ├─ cmd\vvpn\main.go         # entry point
+   ├─ internal\
 │   ├─ settings\               # load/save settings.json
 │   ├─ warp\                   # WARP account: parse wgcf profile, reserved bytes
 │   ├─ singbox\                # config generator, process manager, log capture
@@ -192,13 +208,15 @@ D:\Vvpn\
 │   ├─ instance\               # Chrome launcher, instance model
 │   ├─ logbus\                 # ring buffer, pub/sub, file sink
 │   ├─ engine\                 # ties everything together, exposes commands + events
-│   └─ tui\                    # Bubble Tea models/views
-├─ Plan\                       # these planning docs
-├─ learning-path\              # sing-box learning material (bin\sing-box.exe lives here)
-├─ data\                       # runtime data (GIT-IGNORED): settings, warp account, profiles, logs
-├─ go.mod / go.sum
-└─ LICENSE (GPL-3.0)
+   │   └─ tui\                 # Bubble Tea models/views
+   ├─ bin\                     # sing-box.exe (+ wgcf.exe)  (GIT-IGNORED)
+   ├─ data\                    # runtime data (GIT-IGNORED): settings, warp account, runtime config, profiles, logs
+   ├─ go.mod / go.sum
+   └─ build.ps1
+LICENSE (GPL-3.0) at the repo root
 ```
+
+> All relative paths in the Plan docs (`data/...`, `bin\...`) are relative to **`D:\Vvpn\VvpnVPN\`**. vvpn.exe finds them next to itself (or in the current directory).
 
 ---
 
@@ -248,6 +266,7 @@ D:\Vvpn\
 | [02-backend-design.md](02-backend-design.md) | Packages, interfaces, full sing-box config spec, state machine, health, logs, Chrome launcher, settings schema |
 | [03-tui-design.md](03-tui-design.md) | Screens, layout, keys, log viewer, Bubble Tea structure |
 | [04-build-milestones.md](04-build-milestones.md) | Ordered milestones M0 to M10 with acceptance tests, LLM prompt template, test checklist |
+| [Knowledge/Knowledge.md](Knowledge/Knowledge.md) | Complete beginner-friendly guide to Vvpn and all surrounding technologies, with diagrams and videos |
 
 Background (earlier discussions): [DISCUSSION_Simple.md](../DISCUSSION_Simple.md), [BROWSER_TABS_PLAN.md](../BROWSER_TABS_PLAN.md), [OPEN_PROBLEMS.md](../OPEN_PROBLEMS.md), [DISCUSSIONS.md](../DISCUSSIONS.md).
 

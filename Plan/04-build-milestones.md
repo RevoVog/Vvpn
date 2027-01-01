@@ -9,6 +9,7 @@
 
 ```
 You are helping build "Vvpn v1.0", a Windows-only Go TUI app. Follow the plan files in D:\Vvpn\Plan\.
+The Go module lives in D:\Vvpn\VvpnVPN\ (all relative paths like data\ and bin\ are inside it). Work on the main branch.
 RULES:
 1. Do NOT change decisions in PLAN.md §2. If something seems wrong or impossible, stop and ask me.
 2. sing-box is pinned to v1.14.10, run as an external child process. Validate every generated config with `sing-box check` before running.
@@ -40,10 +41,10 @@ After the LLM answers: run the commands yourself, test, then `git add -A; git co
 
 ### M0: Project Skeleton
 **Do**
-- `go mod init github.com/RevoVog/Vvpn`
-- Create the folder layout from [PLAN.md](PLAN.md) §9 (empty packages with `doc.go`)
+- Create `D:\Vvpn\VvpnVPN\` and inside it run `go mod init github.com/RevoVog/Vvpn/VvpnVPN`
+- Create the folder layout from [PLAN.md](PLAN.md) §9 inside `VvpnVPN\` (empty packages with `doc.go`)
 - `cmd/vvpn/main.go` with sub-commands `version` (prints versions) and a placeholder for the rest
-- Add `LICENSE` (GPL-3.0 text), update `.gitignore` (see 01-setup §4)
+- Add `LICENSE` (GPL-3.0 text) at the repo root, update `.gitignore` (see 01-setup §4)
 - Add a `Makefile`-style `build.ps1`: `go build -o vvpn.exe ./cmd/vvpn`
 
 **Accept:** `go build ./...` OK · `.\vvpn.exe version` prints `vvpn 0.0.0 (expects sing-box 1.14.10)`.
@@ -197,6 +198,7 @@ After the LLM answers: run the commands yourself, test, then `git add -A; git co
 | # | Date | Decision / Correction | Status |
 |---|---|---|---|
 | D1 | 2026-12-26 | Fixed in PLAN.md §2 (7 decisions) | ✅ |
+| D1b | 2027-01-01 | PLAN.md §2 decisions 8 to 14 (wgcf, GPL-3.0, VvpnVPN folder, fresh profiles, stop on quit, info logs, main branch) | ✅ |
 | D2 | | Config corrections found during M3 (fill in) | ⬜ |
 | D3 | | Final DNS default after benchmark (M9) | ⬜ |
 | D4 | | Whether `reserved` was needed on this account | ⬜ |
