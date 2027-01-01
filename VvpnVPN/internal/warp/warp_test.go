@@ -7,7 +7,7 @@ import (
 )
 
 func TestParseProfileFile(t *testing.T) {
-	acct, err := ParseProfileFile(filepath.Join("testdata", "wgcf-profile.conf"))
+	acct, err := ParseProfileFile(filepath.Join("testdata", "sample-profile.conf"))
 	if err != nil {
 		t.Fatalf("ParseProfileFile failed: %v", err)
 	}
@@ -61,7 +61,7 @@ func TestParseReserved(t *testing.T) {
 }
 
 func TestSaveAndLoadAccount(t *testing.T) {
-	acct, err := ParseProfileFile(filepath.Join("testdata", "wgcf-profile.conf"))
+	acct, err := ParseProfileFile(filepath.Join("testdata", "sample-profile.conf"))
 	if err != nil {
 		t.Fatal(err)
 	}
